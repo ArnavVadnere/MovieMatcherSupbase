@@ -167,28 +167,33 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   }, [room.id, supabase, currentUser.id, addToast, room.members]);
 
   // Load movies when room becomes active
-  const loadMovies = useCallback(async (retryCount = 0) => {
-    setIsLoadingMovies(true);
-    try {
-      const response = await fetch(`/api/movies?room_id=${room.id}`);
-      const data = await response.json();
-      console.log('API Response:', data);
-      console.log('Movies array:', data.movies);
-      if (data.movies) {
-        console.log('Setting movies to state:', data.movies);
-        setMovies(data.movies);
-      } else {
-        console.log('No movies in response');
+  const loadMovies = useCallback(
+    async (retryCount = 0) => {
+      setIsLoadingMovies(true);
+      try {
+        const response = await fetch(`/api/movies?room_id=${room.id}`);
+        const data = await response.json();
+        console.log('API Response:', data);
+        console.log('Movies array:', data.movies);
+        if (data.movies) {
+          console.log('Setting movies to state:', data.movies);
+          setMovies(data.movies);
+          setIsLoadingMovies(false); // ADD THIS
+        } else {
+          console.log('No movies in response');
+          setIsLoadingMovies(false); // ADD THIS
+        }
+      } catch (error) {
+        console.error('Failed to load movies:', error);
+        if (retryCount < 3) {
+          setTimeout(() => loadMovies(retryCount + 1), 1000);
+        } else {
+          setIsLoadingMovies(false);
+        }
       }
-    } catch (error) {
-      console.error('Failed to load movies:', error);
-      if (retryCount < 3) {
-        setTimeout(() => loadMovies(retryCount + 1), 1000);
-      } else {
-        setIsLoadingMovies(false);
-      }
-    }
-  }, [room.id]);
+    },
+    [room.id]
+  );
 
   useEffect(() => {
     if (room.status === 'active' && movies.length === 0) {
