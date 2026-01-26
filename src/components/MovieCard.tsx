@@ -17,7 +17,6 @@ export default function MovieCard({
   rotation = 0,
   offsetX = 0,
 }: MovieCardProps) {
-  console.log('MovieCard rendering:', { movie, offsetX, rotation }); // ADD THIS
   return (
     <div
       className={cn(
@@ -35,10 +34,7 @@ export default function MovieCard({
           <img
             src={movie.poster_url}
             alt={movie.title}
-            fill
-            sizes="(max-width: 768px) 100vw, 400px"
-            className="object-cover"
-            priority
+            className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-gray-800">
