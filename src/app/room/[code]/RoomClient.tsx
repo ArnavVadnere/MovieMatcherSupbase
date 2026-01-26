@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import type { Room, RoomMember, User, Movie, Match } from '@/types';
 import RoomLobby from '@/components/RoomLobby';
 import SwipeContainer from '@/components/SwipeContainer';
 import MatchScreen from '@/components/MatchScreen';
+import Toast, { type ToastMessage } from '@/components/Toast';
 
 interface RoomWithDetails extends Room {
   host: User;
@@ -26,10 +27,27 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   const [isLoadingMovies, setIsLoadingMovies] = useState(false);
   const [match, setMatch] = useState<Match | null>(null);
   const [showMatchScreen, setShowMatchScreen] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const supabase = createClient();
+  const previousMembersRef = useRef<Set<string>>(
+    new Set(initialRoom.members.map((m) => m.user_id))
+  );
 
   const isHost = room.host_id === currentUser.id;
+
+  useEffect(() => {
+    console.log('Movies state changed:', movies);
+  }, [movies]);
+
+  const addToast = useCallback((type: ToastMessage['type'], message: string) => {
+    const id = crypto.randomUUID();
+    setToasts((prev) => [...prev, { id, type, message }]);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   // Subscribe to room changes
   useEffect(() => {
@@ -77,16 +95,44 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
 
           if (data) {
             // Transform the data to handle Supabase's nested array response
-            const members = (data as unknown as Array<{
-              id: string;
-              user_id: string;
-              joined_at: string;
-              user: Array<{ id: string; display_name: string | null; avatar_url: string | null }> | { id: string; display_name: string | null; avatar_url: string | null };
-            }>).map((m) => ({
+            const members = (
+              data as unknown as Array<{
+                id: string;
+                user_id: string;
+                joined_at: string;
+                user:
+                  | Array<{ id: string; display_name: string | null; avatar_url: string | null }>
+                  | { id: string; display_name: string | null; avatar_url: string | null };
+              }>
+            ).map((m) => ({
               ...m,
               room_id: room.id,
               user: Array.isArray(m.user) ? m.user[0] : m.user,
             })) as (RoomMember & { user: User })[];
+
+            // Detect who joined or left
+            const newMemberIds = new Set(members.map((m) => m.user_id));
+            const prevMemberIds = previousMembersRef.current;
+
+            // Find new members (joined)
+            for (const member of members) {
+              if (!prevMemberIds.has(member.user_id) && member.user_id !== currentUser.id) {
+                addToast('join', `${member.user.display_name || 'Someone'} joined the room`);
+              }
+            }
+
+            // Find removed members (left)
+            for (const prevId of prevMemberIds) {
+              if (!newMemberIds.has(prevId) && prevId !== currentUser.id) {
+                // Find the name from the previous room state
+                const leftMember = room.members.find((m) => m.user_id === prevId);
+                addToast('leave', `${leftMember?.user.display_name || 'Someone'} left the room`);
+              }
+            }
+
+            // Update the ref
+            previousMembersRef.current = newMemberIds;
+
             setRoom((prev) => ({ ...prev, members }));
           }
         }
@@ -118,7 +164,7 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [room.id, supabase]);
+  }, [room.id, supabase, currentUser.id, addToast, room.members]);
 
   // Load movies when room becomes active
   const loadMovies = useCallback(async (retryCount = 0) => {
@@ -126,15 +172,13 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
     try {
       const response = await fetch(`/api/movies?room_id=${room.id}`);
       const data = await response.json();
-      if (data.movies && data.movies.length > 0) {
+      console.log('API Response:', data);
+      console.log('Movies array:', data.movies);
+      if (data.movies) {
+        console.log('Setting movies to state:', data.movies);
         setMovies(data.movies);
-        setIsLoadingMovies(false);
-      } else if (retryCount < 3) {
-        // Retry a few times with a delay if movies aren't ready yet
-        setTimeout(() => loadMovies(retryCount + 1), 1000);
       } else {
-        console.error('No movies available after retries');
-        setIsLoadingMovies(false);
+        console.log('No movies in response');
       }
     } catch (error) {
       console.error('Failed to load movies:', error);
@@ -213,19 +257,29 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   // Show lobby if room is waiting
   if (room.status === 'waiting') {
     return (
-      <RoomLobby
-        room={room}
-        currentUser={currentUser}
-        isHost={isHost}
-        onStart={handleStartRoom}
-        onLeave={handleLeaveRoom}
-      />
+      <>
+        <RoomLobby
+          room={room}
+          currentUser={currentUser}
+          isHost={isHost}
+          onStart={handleStartRoom}
+          onLeave={handleLeaveRoom}
+        />
+        <Toast toasts={toasts} onDismiss={dismissToast} />
+      </>
     );
   }
 
   // Show swiping interface if room is active
   if (room.status === 'active') {
     const currentMovie = movies[currentMovieIndex];
+
+    console.log('Render check:', {
+      moviesLength: movies.length,
+      currentMovieIndex,
+      currentMovie,
+      isLoadingMovies,
+    });
 
     if (isLoadingMovies) {
       return (
@@ -256,14 +310,21 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
     }
 
     return (
-      <SwipeContainer
-        movie={currentMovie}
-        onSwipe={handleSwipe}
-        onLeave={handleLeaveRoom}
-        progress={{ current: currentMovieIndex + 1, total: movies.length }}
-        roomCode={room.code}
-        members={room.members}
-      />
+      <>
+        {console.log('About to render SwipeContainer with:', {
+          currentMovie,
+          members: room.members,
+        })}
+        <SwipeContainer
+          movie={currentMovie}
+          onSwipe={handleSwipe}
+          onLeave={handleLeaveRoom}
+          progress={{ current: currentMovieIndex + 1, total: movies.length }}
+          roomCode={room.code}
+          members={room.members}
+        />
+        <Toast toasts={toasts} onDismiss={dismissToast} />
+      </>
     );
   }
 

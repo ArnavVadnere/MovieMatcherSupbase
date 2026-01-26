@@ -130,12 +130,18 @@ export function transformTMDBMovie(tmdbMovie: TMDBMovie): Movie {
   };
 }
 
-export function getPosterUrl(posterPath: string | null, size: 'w200' | 'w300' | 'w500' | 'original' = 'w500'): string | null {
+export function getPosterUrl(
+  posterPath: string | null,
+  size: 'w200' | 'w300' | 'w500' | 'original' = 'w500'
+): string | null {
   if (!posterPath) return null;
   return `${TMDB_IMAGE_BASE_URL}/${size}${posterPath}`;
 }
 
-export function getBackdropUrl(backdropPath: string | null, size: 'w780' | 'w1280' | 'original' = 'w1280'): string | null {
+export function getBackdropUrl(
+  backdropPath: string | null,
+  size: 'w780' | 'w1280' | 'original' = 'w1280'
+): string | null {
   if (!backdropPath) return null;
   return `${TMDB_IMAGE_BASE_URL}/${size}${backdropPath}`;
 }

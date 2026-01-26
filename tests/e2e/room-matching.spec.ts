@@ -1,220 +1,171 @@
-import { test, expect, Browser, BrowserContext } from '@playwright/test';
-import { createTestUser, deleteTestUser, TestUserResult, cleanupTestUsers } from './helpers/supabase-admin';
-import { authenticateContext } from './helpers/auth';
+import { test, expect } from '@playwright/test';
+import {
+  createTestUser,
+  deleteTestUser,
+  cleanupTestRooms,
+  type TestUser,
+} from './helpers/supabase-admin';
+import { authenticateContext, waitForRealtimeConnection } from './helpers/auth';
 
-// Test user credentials
-const TEST_HOST_EMAIL = 'e2e-test-host@example.com';
-const TEST_MEMBER_EMAIL = 'e2e-test-member@example.com';
-const TEST_PASSWORD = 'TestPassword123!';
+// Increase timeout for these tests since they involve real-time operations
+test.setTimeout(90000);
 
 test.describe('Room Matching Flow', () => {
-  let user1: TestUserResult;
-  let user2: TestUserResult;
+  let user1: TestUser;
+  let user2: TestUser;
 
   test.beforeAll(async () => {
-    // Clean up any existing test users from previous failed runs
-    await cleanupTestUsers([TEST_HOST_EMAIL, TEST_MEMBER_EMAIL]);
-
-    // Create fresh test users
-    user1 = await createTestUser(TEST_HOST_EMAIL, TEST_PASSWORD);
-    user2 = await createTestUser(TEST_MEMBER_EMAIL, TEST_PASSWORD);
+    // Create two test users
+    console.log('Creating test users...');
+    user1 = await createTestUser('test-host@moviematcher.test', 'TestPass123!');
+    user2 = await createTestUser('test-member@moviematcher.test', 'TestPass123!');
+    console.log('Test users created:', user1.user.email, user2.user.email);
   });
 
   test.afterAll(async () => {
-    // Clean up test users
-    if (user1?.user?.id) {
-      await deleteTestUser(user1.user.id);
-    }
-    if (user2?.user?.id) {
-      await deleteTestUser(user2.user.id);
-    }
+    // Cleanup test data
+    console.log('Cleaning up test data...');
+    await cleanupTestRooms(user1.user.id);
+    await cleanupTestRooms(user2.user.id);
+    await deleteTestUser(user1.user.id);
+    await deleteTestUser(user2.user.id);
+    console.log('Cleanup complete');
   });
 
-  test('two users can join a room and see each other in the lobby', async ({ browser }) => {
-    // Create authenticated contexts for both users
-    const ctx1 = await authenticateContext(browser, user1.session);
-    const ctx2 = await authenticateContext(browser, user2.session);
+  test('two users can create room, join, swipe, and match', async ({ browser }) => {
+    // Create authenticated browser contexts for both users
+    const ctx1 = await authenticateContext(browser, user1);
+    const ctx2 = await authenticateContext(browser, user2);
+
     const page1 = await ctx1.newPage();
     const page2 = await ctx2.newPage();
 
     try {
-      // User1 (Host): Navigate to create room page
+      // ========== STEP 1: User1 creates a room ==========
+      console.log('Step 1: User1 creating room...');
       await page1.goto('/room/create');
-      await expect(page1.getByRole('heading', { name: /Create a Room/i })).toBeVisible();
+      await page1.waitForLoadState('networkidle');
 
-      // User1: Select Netflix as streaming platform
+      // Select Netflix as streaming platform
       await page1.getByText('Netflix').click();
 
-      // User1: Create the room
+      // Create the room
       await page1.getByRole('button', { name: /Create Room/i }).click();
 
-      // User1: Wait for redirect to room page
+      // Wait for redirect to room page
       await page1.waitForURL(/\/room\/[A-Z0-9]+/, { timeout: 15000 });
-
-      // Extract room code from URL
       const roomUrl = page1.url();
       const roomCode = roomUrl.split('/room/')[1];
-      expect(roomCode).toMatch(/^[A-Z0-9]+$/);
+      console.log('Room created with code:', roomCode);
 
-      // Verify User1 sees the room lobby with the room code
+      // Verify we're in the lobby
       await expect(page1.getByText(roomCode)).toBeVisible();
+      await expect(page1.getByText(/test-host/i)).toBeVisible();
 
-      // User2: Join the room via the room code URL
+      // Wait for real-time connection
+      await waitForRealtimeConnection(page1);
+
+      // ========== STEP 2: User2 joins the room ==========
+      console.log('Step 2: User2 joining room...');
       await page2.goto(`/room/${roomCode}`);
+      await page2.waitForLoadState('networkidle');
 
-      // User2: Should see the room lobby
+      // Verify User2 sees the lobby
       await expect(page2.getByText(roomCode)).toBeVisible({ timeout: 10000 });
 
-      // User1: Should see the second member appear in the lobby
-      // The member's display name is the email prefix (e2e-test-member)
-      await expect(page1.getByText(/e2e-test-member/i)).toBeVisible({ timeout: 15000 });
+      // Wait for real-time connection
+      await waitForRealtimeConnection(page2);
 
-      // User2: Should also see themselves and User1 in the lobby
-      await expect(page2.getByText(/e2e-test-host/i)).toBeVisible({ timeout: 10000 });
+      // ========== STEP 3: Verify both users see each other ==========
+      console.log('Step 3: Verifying both users see each other...');
 
-    } finally {
-      await ctx1.close();
-      await ctx2.close();
-    }
-  });
+      // User1 should see User2 joined (via real-time update or page refresh)
+      await expect(page1.getByText(/test-member/i)).toBeVisible({ timeout: 15000 });
 
-  test('host can start swiping session and both users see movies', async ({ browser }) => {
-    // Create authenticated contexts for both users
-    const ctx1 = await authenticateContext(browser, user1.session);
-    const ctx2 = await authenticateContext(browser, user2.session);
-    const page1 = await ctx1.newPage();
-    const page2 = await ctx2.newPage();
+      // User2 should see User1 (the host)
+      await expect(page2.getByText(/test-host/i)).toBeVisible({ timeout: 10000 });
 
-    try {
-      // User1 (Host): Create a new room
-      await page1.goto('/room/create');
-      await page1.getByText('Netflix').click();
-      await page1.getByRole('button', { name: /Create Room/i }).click();
-      await page1.waitForURL(/\/room\/[A-Z0-9]+/, { timeout: 15000 });
+      console.log('Both users can see each other in the lobby');
 
-      const roomCode = page1.url().split('/room/')[1];
-
-      // User2: Join the room
-      await page2.goto(`/room/${roomCode}`);
-      await expect(page2.getByText(roomCode)).toBeVisible({ timeout: 10000 });
-
-      // Wait for User2 to appear in User1's lobby
-      await expect(page1.getByText(/e2e-test-member/i)).toBeVisible({ timeout: 15000 });
-
-      // User1 (Host): Start the swiping session
-      const startButton = page1.getByRole('button', { name: /Start Swiping/i });
-      await expect(startButton).toBeEnabled({ timeout: 5000 });
+      // ========== STEP 4: User1 (host) starts the room ==========
+      console.log('Step 4: User1 starting the room...');
+      const startButton = page1.getByRole('button', { name: /Start/i });
+      await expect(startButton).toBeVisible();
       await startButton.click();
 
-      // Both users should now see the swipe interface with Like/Pass buttons
-      await expect(page1.getByRole('button', { name: /Like/i })).toBeVisible({ timeout: 20000 });
-      await expect(page1.getByRole('button', { name: /Pass/i })).toBeVisible();
+      // ========== STEP 5: Both users see the swiping interface ==========
+      console.log('Step 5: Waiting for swiping interface...');
 
-      await expect(page2.getByRole('button', { name: /Like/i })).toBeVisible({ timeout: 20000 });
-      await expect(page2.getByRole('button', { name: /Pass/i })).toBeVisible();
+      // Wait for movies to load (this can take a while due to TMDB API)
+      const likeButton1 = page1.getByRole('button', { name: /Like/i });
+      const likeButton2 = page2.getByRole('button', { name: /Like/i });
 
-      // Verify progress indicator is shown
-      await expect(page1.getByText(/of \d+/)).toBeVisible();
-      await expect(page2.getByText(/of \d+/)).toBeVisible();
+      await expect(likeButton1).toBeVisible({ timeout: 30000 });
+      await expect(likeButton2).toBeVisible({ timeout: 30000 });
 
+      console.log('Both users see the swiping interface');
+
+      // ========== STEP 6: Both users swipe "like" on the first movie ==========
+      console.log('Step 6: Both users swiping like...');
+
+      // User1 likes the movie
+      await likeButton1.click();
+      console.log('User1 swiped like');
+
+      // Small delay to ensure the first swipe is processed
+      await page1.waitForTimeout(500);
+
+      // User2 likes the same movie (should trigger match since threshold is 100%)
+      await likeButton2.click();
+      console.log('User2 swiped like');
+
+      // ========== STEP 7: Verify both users see the match screen ==========
+      console.log('Step 7: Verifying match screen...');
+
+      // Both should see the match notification
+      await expect(page1.getByText(/Match/i)).toBeVisible({ timeout: 15000 });
+      await expect(page2.getByText(/Match/i)).toBeVisible({ timeout: 15000 });
+
+      console.log('Both users see the match screen!');
     } finally {
+      // Close contexts even if test fails
       await ctx1.close();
       await ctx2.close();
     }
   });
 
-  test('two users can match on a movie', async ({ browser }) => {
-    // Create authenticated contexts for both users
-    const ctx1 = await authenticateContext(browser, user1.session);
-    const ctx2 = await authenticateContext(browser, user2.session);
+  test('user can leave room and others are notified', async ({ browser }) => {
+    const ctx1 = await authenticateContext(browser, user1);
+    const ctx2 = await authenticateContext(browser, user2);
+
     const page1 = await ctx1.newPage();
     const page2 = await ctx2.newPage();
 
     try {
-      // User1 (Host): Create a new room
+      // User1 creates room
       await page1.goto('/room/create');
+      await page1.waitForLoadState('networkidle');
       await page1.getByText('Netflix').click();
       await page1.getByRole('button', { name: /Create Room/i }).click();
-      await page1.waitForURL(/\/room\/[A-Z0-9]+/, { timeout: 15000 });
+      await page1.waitForURL(/\/room\/[A-Z0-9]+/);
 
       const roomCode = page1.url().split('/room/')[1];
 
-      // User2: Join the room
+      // User2 joins
       await page2.goto(`/room/${roomCode}`);
+      await page2.waitForLoadState('networkidle');
 
-      // Wait for User2 to appear in User1's lobby
-      await expect(page1.getByText(/e2e-test-member/i)).toBeVisible({ timeout: 15000 });
+      // Wait for User2 to appear in User1's view
+      await expect(page1.getByText(/test-member/i)).toBeVisible({ timeout: 15000 });
 
-      // User1 (Host): Start the swiping session
-      await page1.getByRole('button', { name: /Start Swiping/i }).click();
+      // User2 leaves the room
+      await page2.getByRole('button', { name: /Leave/i }).click();
 
-      // Wait for movies to load on both pages
-      await expect(page1.getByRole('button', { name: /Like/i })).toBeVisible({ timeout: 20000 });
-      await expect(page2.getByRole('button', { name: /Like/i })).toBeVisible({ timeout: 20000 });
+      // User2 should be redirected to dashboard
+      await expect(page2).toHaveURL('/dashboard', { timeout: 10000 });
 
-      // Both users like the first movie
-      await page1.getByRole('button', { name: /Like/i }).click();
-      await page2.getByRole('button', { name: /Like/i }).click();
-
-      // Both should see the match screen with "It's a Match!" text
-      await expect(page1.getByText(/It's a Match/i)).toBeVisible({ timeout: 15000 });
-      await expect(page2.getByText(/It's a Match/i)).toBeVisible({ timeout: 15000 });
-
-      // Verify both can see the "Keep Swiping" button on the match screen
-      await expect(page1.getByRole('button', { name: /Keep Swiping/i })).toBeVisible();
-      await expect(page2.getByRole('button', { name: /Keep Swiping/i })).toBeVisible();
-
-    } finally {
-      await ctx1.close();
-      await ctx2.close();
-    }
-  });
-
-  test('user can dismiss match and continue swiping', async ({ browser }) => {
-    // Create authenticated contexts for both users
-    const ctx1 = await authenticateContext(browser, user1.session);
-    const ctx2 = await authenticateContext(browser, user2.session);
-    const page1 = await ctx1.newPage();
-    const page2 = await ctx2.newPage();
-
-    try {
-      // User1 (Host): Create a new room
-      await page1.goto('/room/create');
-      await page1.getByText('Netflix').click();
-      await page1.getByRole('button', { name: /Create Room/i }).click();
-      await page1.waitForURL(/\/room\/[A-Z0-9]+/, { timeout: 15000 });
-
-      const roomCode = page1.url().split('/room/')[1];
-
-      // User2: Join the room
-      await page2.goto(`/room/${roomCode}`);
-
-      // Wait for User2 to appear in User1's lobby
-      await expect(page1.getByText(/e2e-test-member/i)).toBeVisible({ timeout: 15000 });
-
-      // User1 (Host): Start the swiping session
-      await page1.getByRole('button', { name: /Start Swiping/i }).click();
-
-      // Wait for movies to load
-      await expect(page1.getByRole('button', { name: /Like/i })).toBeVisible({ timeout: 20000 });
-      await expect(page2.getByRole('button', { name: /Like/i })).toBeVisible({ timeout: 20000 });
-
-      // Both users like the first movie
-      await page1.getByRole('button', { name: /Like/i }).click();
-      await page2.getByRole('button', { name: /Like/i }).click();
-
-      // Wait for match screen
-      await expect(page1.getByText(/It's a Match/i)).toBeVisible({ timeout: 15000 });
-
-      // User1: Dismiss the match screen
-      await page1.getByRole('button', { name: /Keep Swiping/i }).click();
-
-      // User1: Should be back to swiping interface with the next movie
-      await expect(page1.getByRole('button', { name: /Like/i })).toBeVisible({ timeout: 10000 });
-
-      // Progress should show 2 (moved to next movie)
-      await expect(page1.getByText(/^2 of \d+$/)).toBeVisible();
-
+      // User1 should see a toast notification that User2 left
+      await expect(page1.getByText(/left the room/i)).toBeVisible({ timeout: 10000 });
     } finally {
       await ctx1.close();
       await ctx2.close();

@@ -1,4 +1,4 @@
-import { createClient, SupabaseClient, User, Session } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 let adminClient: SupabaseClient | null = null;
 
@@ -10,13 +10,7 @@ export function createAdminClient(): SupabaseClient {
 
   if (!supabaseUrl || !serviceRoleKey) {
     throw new Error(
-      'Missing required environment variables: NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY'
-    );
-  }
-
-  if (serviceRoleKey === 'your_supabase_service_role_key') {
-    throw new Error(
-      'SUPABASE_SERVICE_ROLE_KEY is still set to placeholder value. Please update .env.local with your actual service role key from Supabase Dashboard → Settings → API'
+      'Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variables'
     );
   }
 
@@ -30,15 +24,31 @@ export function createAdminClient(): SupabaseClient {
   return adminClient;
 }
 
-export interface TestUserResult {
-  user: User;
-  session: Session;
+export interface TestUser {
+  user: {
+    id: string;
+    email: string;
+  };
+  session: {
+    access_token: string;
+    refresh_token: string;
+    expires_at?: number;
+    expires_in?: number;
+    token_type?: string;
+  };
 }
 
-export async function createTestUser(email: string, password: string): Promise<TestUserResult> {
+export async function createTestUser(email: string, password: string): Promise<TestUser> {
   const admin = createAdminClient();
 
-  // Create auth user with email confirmed
+  // Check if user already exists and delete if so
+  const { data: existingUsers } = await admin.auth.admin.listUsers();
+  const existingUser = existingUsers?.users.find((u) => u.email === email);
+  if (existingUser) {
+    await deleteTestUser(existingUser.id);
+  }
+
+  // Create auth user
   const { data: authData, error: createError } = await admin.auth.admin.createUser({
     email,
     password,
@@ -50,77 +60,77 @@ export async function createTestUser(email: string, password: string): Promise<T
   }
 
   if (!authData.user) {
-    throw new Error('Failed to create test user: No user returned');
+    throw new Error('No user returned from createUser');
   }
 
-  // Create user profile in the users table
+  // Create user profile in public.users table
   const { error: profileError } = await admin.from('users').insert({
     id: authData.user.id,
     display_name: email.split('@')[0],
+    avatar_url: null,
   });
 
   if (profileError) {
-    // Clean up auth user if profile creation fails
+    // Cleanup auth user if profile creation fails
     await admin.auth.admin.deleteUser(authData.user.id);
     throw new Error(`Failed to create user profile: ${profileError.message}`);
   }
 
-  // Sign in to get a session with tokens
-  const { data: sessionData, error: signInError } = await admin.auth.signInWithPassword({
+  // Sign in to get session tokens
+  const { data: signInData, error: signInError } = await admin.auth.signInWithPassword({
     email,
     password,
   });
 
-  if (signInError || !sessionData.session) {
-    // Clean up if sign in fails
-    await admin.from('users').delete().eq('id', authData.user.id);
-    await admin.auth.admin.deleteUser(authData.user.id);
-    throw new Error(`Failed to sign in test user: ${signInError?.message || 'No session returned'}`);
+  if (signInError || !signInData.session) {
+    // Cleanup if sign in fails
+    await deleteTestUser(authData.user.id);
+    throw new Error(`Failed to sign in test user: ${signInError?.message || 'No session'}`);
   }
 
   return {
-    user: authData.user,
-    session: sessionData.session,
+    user: {
+      id: authData.user.id,
+      email: authData.user.email!,
+    },
+    session: {
+      access_token: signInData.session.access_token,
+      refresh_token: signInData.session.refresh_token,
+      expires_at: signInData.session.expires_at,
+      expires_in: signInData.session.expires_in,
+      token_type: signInData.session.token_type,
+    },
   };
 }
 
 export async function deleteTestUser(userId: string): Promise<void> {
   const admin = createAdminClient();
 
-  // Delete user profile first (foreign key constraint)
-  await admin.from('users').delete().eq('id', userId);
-
-  // Delete room memberships
+  // Delete from public.users first (foreign key constraint)
   await admin.from('room_members').delete().eq('user_id', userId);
-
-  // Delete any rooms created by this user
-  await admin.from('rooms').delete().eq('host_id', userId);
-
-  // Delete swipes
   await admin.from('swipes').delete().eq('user_id', userId);
+  await admin.from('users').delete().eq('id', userId);
 
   // Delete auth user
   const { error } = await admin.auth.admin.deleteUser(userId);
-
   if (error) {
-    console.warn(`Warning: Failed to delete auth user ${userId}: ${error.message}`);
+    console.warn(`Failed to delete auth user ${userId}: ${error.message}`);
   }
 }
 
-export async function cleanupTestUsers(emails: string[]): Promise<void> {
+export async function cleanupTestRooms(hostId: string): Promise<void> {
   const admin = createAdminClient();
 
-  for (const email of emails) {
-    try {
-      // Find user by email
-      const { data: users } = await admin.auth.admin.listUsers();
-      const user = users?.users?.find((u) => u.email === email);
+  // Get rooms hosted by this user
+  const { data: rooms } = await admin.from('rooms').select('id').eq('host_id', hostId);
 
-      if (user) {
-        await deleteTestUser(user.id);
-      }
-    } catch (error) {
-      console.warn(`Warning: Failed to cleanup test user ${email}:`, error);
+  if (rooms) {
+    for (const room of rooms) {
+      await admin.from('matches').delete().eq('room_id', room.id);
+      await admin.from('swipes').delete().eq('room_id', room.id);
+      await admin.from('room_movies').delete().eq('room_id', room.id);
+      await admin.from('room_members').delete().eq('room_id', room.id);
+      await admin.from('rooms').delete().eq('id', room.id);
     }
   }
 }

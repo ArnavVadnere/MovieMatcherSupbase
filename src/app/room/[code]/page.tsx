@@ -48,14 +48,8 @@ export default async function RoomPage({ params }: RoomPageProps) {
     notFound();
   }
 
-  // Get user profile first (we need this regardless)
-  const { data: profile } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', user.id)
-    .single();
-
-  const currentUser = profile || { id: user.id, display_name: 'User', avatar_url: null, created_at: '' };
+  // Get user profile
+  const { data: profile } = await supabase.from('users').select('*').eq('id', user.id).single();
 
   // Check if user is already a member
   const isMember = room.members.some((m: { user_id: string }) => m.user_id === user.id);
@@ -76,11 +70,18 @@ export default async function RoomPage({ params }: RoomPageProps) {
         room_id: room.id,
         user_id: user.id,
         joined_at: new Date().toISOString(),
-        user: currentUser,
+        user: profile || { id: user.id, display_name: 'User', avatar_url: null },
       };
       room.members.push(newMember);
     }
   }
 
-  return <RoomClient initialRoom={room} currentUser={currentUser} />;
+  return (
+    <RoomClient
+      initialRoom={room}
+      currentUser={
+        profile || { id: user.id, display_name: 'User', avatar_url: null, created_at: '' }
+      }
+    />
+  );
 }

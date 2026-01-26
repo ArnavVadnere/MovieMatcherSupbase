@@ -17,6 +17,7 @@ export default function MovieCard({
   rotation = 0,
   offsetX = 0,
 }: MovieCardProps) {
+  console.log('MovieCard rendering:', { movie, offsetX, rotation }); // ADD THIS
   return (
     <div
       className={cn(
@@ -34,7 +35,10 @@ export default function MovieCard({
           <img
             src={movie.poster_url}
             alt={movie.title}
-            className="absolute inset-0 h-full w-full object-cover"
+            fill
+            sizes="(max-width: 768px) 100vw, 400px"
+            className="object-cover"
+            priority
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-gray-800">
@@ -80,10 +84,7 @@ export default function MovieCard({
         {/* Genres */}
         <div className="mb-3 flex flex-wrap gap-2">
           {movie.genres.slice(0, 3).map((genre) => (
-            <span
-              key={genre}
-              className="rounded-full bg-gray-800 px-3 py-1 text-xs"
-            >
+            <span key={genre} className="rounded-full bg-gray-800 px-3 py-1 text-xs">
               {genre}
             </span>
           ))}

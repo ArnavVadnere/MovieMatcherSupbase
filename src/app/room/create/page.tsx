@@ -15,9 +15,14 @@ export default function CreateRoomPage() {
   const [matchThreshold, setMatchThreshold] = useState(100);
 
   const togglePlatform = (platformId: string) => {
-    setSelectedPlatforms((prev) =>
-      prev.includes(platformId) ? prev.filter((id) => id !== platformId) : [...prev, platformId]
-    );
+    console.log('Toggling platform:', platformId);
+    setSelectedPlatforms((prev) => {
+      const newState = prev.includes(platformId)
+        ? prev.filter((id) => id !== platformId)
+        : [...prev, platformId];
+      console.log('New selected platforms:', newState);
+      return newState;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

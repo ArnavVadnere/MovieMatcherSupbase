@@ -10,6 +10,12 @@
       "Bash(npx eslint:*)",
       "Bash(npx tsc:*)",
       "Bash(npm run type-check:*)"
+      "Bash(npm run type-check:*)",
+      "Bash(./node_modules/.bin/next lint:*)",
+      "Bash(./node_modules/.bin/next:*)",
+      "Bash(npm run format:check:*)",
+      "Bash(npm run format:*)",
+      "Bash(npm run test:e2e:*)"
     ]
   }
 }

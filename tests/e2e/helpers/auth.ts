@@ -1,90 +1,69 @@
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext } from '@playwright/test';
+import type { TestUser } from './supabase-admin';
 
-interface SessionTokens {
-  access_token: string;
-  refresh_token: string;
-  expires_at?: number;
-  expires_in?: number;
-  token_type?: string;
-  user?: unknown;
+/**
+ * Get the Supabase project reference from the URL
+ */
+function getProjectRef(): string {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) throw new Error('NEXT_PUBLIC_SUPABASE_URL not set');
+
+  // URL format: https://xxxxx.supabase.co
+  const match = url.match(/https:\/\/([^.]+)\.supabase\.co/);
+  if (!match) throw new Error('Invalid Supabase URL format');
+
+  return match[1];
 }
 
 /**
- * Creates an authenticated browser context by injecting Supabase session tokens
- * into localStorage.
+ * Create an authenticated browser context for a test user.
+ * This sets up the Supabase session in localStorage so the user appears logged in.
  */
 export async function authenticateContext(
   browser: Browser,
-  session: SessionTokens
+  testUser: TestUser
 ): Promise<BrowserContext> {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  // Navigate to the app first to set the origin for localStorage
-  await page.goto('http://localhost:3000');
+  // Navigate to the app first to set localStorage on the correct origin
+  await page.goto('http://localhost:3000', { waitUntil: 'domcontentloaded' });
 
-  // Get the project reference from the Supabase URL
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const projectRef = getProjectRef(supabaseUrl);
+  const projectRef = getProjectRef();
 
-  // Inject the session into localStorage
+  // Supabase stores the session in localStorage with a specific key format
+  // The key is: sb-{projectRef}-auth-token
   await page.evaluate(
-    ({ sess, projectRef }) => {
+    ({ session, projectRef }) => {
       const storageKey = `sb-${projectRef}-auth-token`;
-      localStorage.setItem(storageKey, JSON.stringify(sess));
+
+      // Supabase expects the session in a specific format
+      const sessionData = {
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+        expires_at: session.expires_at,
+        expires_in: session.expires_in,
+        token_type: session.token_type || 'bearer',
+      };
+
+      localStorage.setItem(storageKey, JSON.stringify(sessionData));
     },
-    { sess: session, projectRef }
+    { session: testUser.session, projectRef }
   );
 
+  // Close the setup page - we'll create new pages for actual tests
   await page.close();
+
   return context;
 }
 
 /**
- * Creates an authenticated page directly without creating a separate context.
- * Useful for simpler test cases.
+ * Wait for real-time connection to be established.
+ * Useful before asserting on real-time updates.
  */
-export async function authenticatePage(page: Page, session: SessionTokens): Promise<void> {
-  // Navigate to the app first to set the origin for localStorage
-  await page.goto('http://localhost:3000');
-
-  // Get the project reference from the Supabase URL
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const projectRef = getProjectRef(supabaseUrl);
-
-  // Inject the session into localStorage
-  await page.evaluate(
-    ({ sess, projectRef }) => {
-      const storageKey = `sb-${projectRef}-auth-token`;
-      localStorage.setItem(storageKey, JSON.stringify(sess));
-    },
-    { sess: session, projectRef }
-  );
-}
-
-/**
- * Extracts the project reference from a Supabase URL.
- * e.g., "https://abcdef123.supabase.co" -> "abcdef123"
- */
-export function getProjectRef(supabaseUrl: string): string {
-  try {
-    const url = new URL(supabaseUrl);
-    const hostname = url.hostname;
-    // Format: {project-ref}.supabase.co
-    const projectRef = hostname.split('.')[0];
-    return projectRef;
-  } catch {
-    // Fallback: try to extract from the string directly
-    const match = supabaseUrl.match(/https?:\/\/([^.]+)\.supabase\.co/);
-    return match?.[1] || 'unknown';
-  }
-}
-
-/**
- * Gets the localStorage key name for Supabase auth tokens.
- */
-export function getSupabaseCookieName(): string {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const projectRef = getProjectRef(supabaseUrl);
-  return `sb-${projectRef}-auth-token`;
+export async function waitForRealtimeConnection(
+  page: import('@playwright/test').Page
+): Promise<void> {
+  // Wait a bit for WebSocket to connect
+  await page.waitForTimeout(1000);
 }
