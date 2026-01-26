@@ -59,7 +59,10 @@ export async function GET(request: NextRequest) {
       const movie = Array.isArray(rm.movie) ? rm.movie[0] : rm.movie;
       return movie;
     })
-    .filter((movie): movie is MovieData => movie !== null && movie !== undefined && !swipedMovieIds.has(movie.id));
+    .filter(
+      (movie): movie is MovieData =>
+        movie !== null && movie !== undefined && !swipedMovieIds.has(movie.id)
+    );
 
   return NextResponse.json({ movies: movies || [] });
 }

@@ -7,7 +7,13 @@
       "Bash(npm run test:run:*)",
       "Bash(npm run lint:*)",
       "Bash(npx next lint:*)",
-      "Bash(npx eslint:*)"
+      "Bash(npx eslint:*)",
+      "Bash(npm run type-check:*)",
+      "Bash(./node_modules/.bin/next lint:*)",
+      "Bash(./node_modules/.bin/next:*)",
+      "Bash(npm run format:check:*)",
+      "Bash(npm run format:*)",
+      "Bash(npm run test:e2e:*)"
     ]
   }
 }

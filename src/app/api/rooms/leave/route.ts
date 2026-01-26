@@ -33,11 +33,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Check if user was host and room is empty
-  const { data: room } = await supabase
-    .from('rooms')
-    .select('host_id')
-    .eq('id', room_id)
-    .single();
+  const { data: room } = await supabase.from('rooms').select('host_id').eq('id', room_id).single();
 
   if (room && room.host_id === user.id) {
     // Check remaining members
@@ -55,10 +51,7 @@ export async function POST(request: NextRequest) {
         .eq('id', room_id);
     } else {
       // No remaining members, mark room as completed
-      await supabase
-        .from('rooms')
-        .update({ status: 'completed' })
-        .eq('id', room_id);
+      await supabase.from('rooms').update({ status: 'completed' }).eq('id', room_id);
     }
   }
 

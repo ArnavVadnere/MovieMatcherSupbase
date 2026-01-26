@@ -19,13 +19,7 @@ interface RoomLobbyProps {
   onLeave: () => void;
 }
 
-export default function RoomLobby({
-  room,
-  currentUser,
-  isHost,
-  onStart,
-  onLeave,
-}: RoomLobbyProps) {
+export default function RoomLobby({ room, currentUser, isHost, onStart, onLeave }: RoomLobbyProps) {
   const [copied, setCopied] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
 
@@ -81,10 +75,7 @@ export default function RoomLobby({
             <p className="mb-3 text-sm text-gray-400">Streaming Platforms</p>
             <div className="flex flex-wrap gap-2">
               {selectedPlatforms.map((platform) => (
-                <span
-                  key={platform.id}
-                  className="rounded-full bg-gray-800 px-3 py-1 text-sm"
-                >
+                <span key={platform.id} className="rounded-full bg-gray-800 px-3 py-1 text-sm">
                   {platform.name}
                 </span>
               ))}
@@ -107,10 +98,7 @@ export default function RoomLobby({
             </div>
             <div className="space-y-3">
               {room.members.map((member) => (
-                <div
-                  key={member.id}
-                  className="flex items-center gap-3 rounded-lg bg-gray-800 p-3"
-                >
+                <div key={member.id} className="flex items-center gap-3 rounded-lg bg-gray-800 p-3">
                   {member.user.avatar_url ? (
                     <img
                       src={member.user.avatar_url}

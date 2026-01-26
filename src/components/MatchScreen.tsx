@@ -56,7 +56,7 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
           >
             <div className="mb-2 flex items-center justify-center gap-2">
               <Sparkles className="h-8 w-8 text-yellow-500" />
-              <span className="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-500">
+              <span className="bg-gradient-to-r from-yellow-500 to-red-500 bg-clip-text text-5xl font-bold text-transparent">
                 It&apos;s a Match!
               </span>
               <Sparkles className="h-8 w-8 text-yellow-500" />
@@ -78,6 +78,7 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
                   src={movie.poster_url}
                   alt={movie.title}
                   fill
+                  sizes="(max-width: 768px) 100vw, 400px"
                   className="object-cover"
                 />
               ) : (
@@ -110,10 +111,7 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
               {/* Genres */}
               <div className="mb-4 flex flex-wrap justify-center gap-2">
                 {movie.genres.slice(0, 3).map((genre) => (
-                  <span
-                    key={genre}
-                    className="rounded-full bg-gray-800 px-3 py-1 text-xs"
-                  >
+                  <span key={genre} className="rounded-full bg-gray-800 px-3 py-1 text-xs">
                     {genre}
                   </span>
                 ))}

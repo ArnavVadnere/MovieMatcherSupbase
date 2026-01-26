@@ -2,13 +2,14 @@
 
 import { useState, useCallback } from 'react';
 import { useDrag } from '@use-gesture/react';
-import { X, Heart, Film, Users } from 'lucide-react';
+import { X, Heart, Film, Users, LogOut } from 'lucide-react';
 import type { Movie, RoomMember, User } from '@/types';
 import MovieCard from './MovieCard';
 
 interface SwipeContainerProps {
   movie: Movie;
   onSwipe: (movieId: number, liked: boolean) => void;
+  onLeave: () => void;
   progress: { current: number; total: number };
   roomCode: string;
   members: (RoomMember & { user: User })[];
@@ -17,10 +18,12 @@ interface SwipeContainerProps {
 export default function SwipeContainer({
   movie,
   onSwipe,
+  onLeave,
   progress,
   roomCode,
   members,
 }: SwipeContainerProps) {
+  console.log('SwipeContainer rendered with movie:', movie);
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
   const [offsetX, setOffsetX] = useState(0);
   const [rotation, setRotation] = useState(0);
@@ -99,9 +102,18 @@ export default function SwipeContainer({
             <Film className="h-5 w-5 text-red-500" />
             <span className="font-mono font-bold">{roomCode}</span>
           </div>
-          <div className="flex items-center gap-2 text-sm text-gray-400">
-            <Users className="h-4 w-4" />
-            <span>{members.length}</span>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 text-sm text-gray-400">
+              <Users className="h-4 w-4" />
+              <span>{members.length}</span>
+            </div>
+            <button
+              onClick={onLeave}
+              className="flex items-center gap-1 rounded-lg bg-gray-800 px-3 py-1.5 text-sm text-gray-400 transition-colors hover:bg-gray-700 hover:text-white"
+            >
+              <LogOut className="h-4 w-4" />
+              Leave
+            </button>
           </div>
         </div>
       </header>
@@ -128,8 +140,10 @@ export default function SwipeContainer({
       <div className="flex flex-1 items-center justify-center px-4 py-8">
         <div
           {...bind()}
-          className="touch-none select-none"
-          style={{ cursor: isAnimating ? 'default' : 'grab' }}
+          className="w-full max-w-[400px] touch-none select-none"
+          style={{
+            cursor: isAnimating ? 'default' : 'grab',
+          }}
         >
           <MovieCard
             movie={movie}
@@ -160,9 +174,7 @@ export default function SwipeContainer({
             <Heart className="h-8 w-8" />
           </button>
         </div>
-        <p className="mt-4 text-center text-sm text-gray-500">
-          Swipe right to like, left to pass
-        </p>
+        <p className="mt-4 text-center text-sm text-gray-500">Swipe right to like, left to pass</p>
       </div>
     </main>
   );

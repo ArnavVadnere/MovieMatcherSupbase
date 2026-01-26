@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generateRoomCode } from '@/lib/utils';
+import { getPopularMovies, transformTMDBMovie } from '@/lib/tmdb';
 
 // GET /api/rooms?code=ABC123
 export async function GET(request: NextRequest) {
@@ -54,11 +55,7 @@ export async function POST(request: NextRequest) {
   const maxAttempts = 10;
 
   while (attempts < maxAttempts) {
-    const { data: existing } = await supabase
-      .from('rooms')
-      .select('id')
-      .eq('code', code)
-      .single();
+    const { data: existing } = await supabase.from('rooms').select('id').eq('code', code).single();
 
     if (!existing) break;
 
@@ -117,34 +114,80 @@ export async function PATCH(request: NextRequest) {
   }
 
   // Verify user is host
-  const { data: room } = await supabase
-    .from('rooms')
-    .select('host_id')
-    .eq('id', room_id)
-    .single();
+  const { data: room } = await supabase.from('rooms').select('host_id').eq('id', room_id).single();
 
   if (!room || room.host_id !== user.id) {
     return NextResponse.json({ error: 'Only the host can update room status' }, { status: 403 });
   }
 
-  // If starting room, fetch and add movies
+  // If starting room, fetch and add movies directly
   if (status === 'active') {
-    // Fetch movies from TMDB and add to room
-    const moviesResponse = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/movies/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room_id }),
-    });
+    try {
+      // Fetch popular movies from TMDB (with delays to avoid rate limiting)
+      const allMovies = [];
 
-    if (!moviesResponse.ok) {
-      console.error('Failed to fetch movies for room');
+      // Only fetch 2 pages to reduce API calls
+      for (const page of [1, 2]) {
+        const tmdbResponse = await getPopularMovies(page);
+        allMovies.push(...tmdbResponse.results);
+        // Add small delay between requests to avoid 429
+        if (page < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+      }
+
+      // Transform and filter movies
+      const movies = allMovies
+        .map(transformTMDBMovie)
+        .filter((movie) => movie.poster_url && movie.overview);
+
+      console.log(`Fetched ${movies.length} movies from TMDB`);
+
+      // Batch upsert movies into database (instead of one by one)
+      const moviesToUpsert = movies.map((movie) => ({
+        id: movie.id,
+        title: movie.title,
+        poster_url: movie.poster_url,
+        overview: movie.overview,
+        release_year: movie.release_year,
+        genres: movie.genres,
+        cached_at: new Date().toISOString(),
+      }));
+
+      const { error: upsertError } = await supabase
+        .from('movies')
+        .upsert(moviesToUpsert, { onConflict: 'id' });
+
+      if (upsertError) {
+        console.error('Error upserting movies:', upsertError);
+      }
+
+      // Add movies to room_movies
+      const roomMovies = movies.map((movie, index) => ({
+        room_id,
+        movie_id: movie.id,
+        order_index: index,
+      }));
+
+      // Delete existing room movies first
+      await supabase.from('room_movies').delete().eq('room_id', room_id);
+
+      // Insert new room movies
+      const { error: insertError } = await supabase.from('room_movies').insert(roomMovies);
+
+      if (insertError) {
+        console.error('Failed to insert room movies:', insertError);
+        return NextResponse.json({ error: 'Failed to add movies to room' }, { status: 500 });
+      }
+
+      console.log(`Added ${roomMovies.length} movies to room ${room_id}`);
+    } catch (error) {
+      console.error('Failed to fetch movies from TMDB:', error);
+      return NextResponse.json({ error: 'Failed to fetch movies' }, { status: 500 });
     }
   }
 
-  const { error } = await supabase
-    .from('rooms')
-    .update({ status })
-    .eq('id', room_id);
+  const { error } = await supabase.from('rooms').update({ status }).eq('id', room_id);
 
   if (error) {
     return NextResponse.json({ error: 'Failed to update room' }, { status: 500 });
