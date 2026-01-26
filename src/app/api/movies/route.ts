@@ -27,7 +27,16 @@ export async function GET(request: NextRequest) {
       `
       id,
       order_index,
-      movie:movies (*)
+      movie:movies (
+        id,
+        title,
+        poster_url,
+        overview,
+        release_year,
+        genres,
+        rating,
+        cached_at
+      )
     `
     )
     .eq('room_id', roomId)
@@ -36,6 +45,10 @@ export async function GET(request: NextRequest) {
   if (error) {
     console.error('Failed to fetch room movies:', error);
     return NextResponse.json({ error: 'Failed to fetch movies' }, { status: 500 });
+  }
+
+  if (!roomMovies || roomMovies.length === 0) {
+    return NextResponse.json({ movies: [] });
   }
 
   // Get user's existing swipes to filter out already swiped movies

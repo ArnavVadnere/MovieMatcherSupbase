@@ -167,7 +167,7 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   }, [room.id, supabase, currentUser.id, addToast, room.members]);
 
   // Load movies when room becomes active
-  const loadMovies = useCallback(async () => {
+  const loadMovies = useCallback(async (retryCount = 0) => {
     setIsLoadingMovies(true);
     try {
       const response = await fetch(`/api/movies?room_id=${room.id}`);
@@ -182,8 +182,11 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
       }
     } catch (error) {
       console.error('Failed to load movies:', error);
-    } finally {
-      setIsLoadingMovies(false);
+      if (retryCount < 3) {
+        setTimeout(() => loadMovies(retryCount + 1), 1000);
+      } else {
+        setIsLoadingMovies(false);
+      }
     }
   }, [room.id]);
 
