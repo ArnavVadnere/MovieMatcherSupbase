@@ -2,13 +2,14 @@
 
 import { useState, useCallback } from 'react';
 import { useDrag } from '@use-gesture/react';
-import { X, Heart, Film, Users } from 'lucide-react';
+import { X, Heart, Film, Users, LogOut } from 'lucide-react';
 import type { Movie, RoomMember, User } from '@/types';
 import MovieCard from './MovieCard';
 
 interface SwipeContainerProps {
   movie: Movie;
   onSwipe: (movieId: number, liked: boolean) => void;
+  onLeave: () => void;
   progress: { current: number; total: number };
   roomCode: string;
   members: (RoomMember & { user: User })[];
@@ -17,6 +18,7 @@ interface SwipeContainerProps {
 export default function SwipeContainer({
   movie,
   onSwipe,
+  onLeave,
   progress,
   roomCode,
   members,
@@ -95,6 +97,13 @@ export default function SwipeContainer({
       {/* Header */}
       <header className="border-b border-gray-800 bg-gray-900/50 px-4 py-4">
         <div className="mx-auto flex max-w-lg items-center justify-between">
+          <button
+            onClick={onLeave}
+            className="flex items-center gap-2 text-gray-400 transition-colors hover:text-white"
+          >
+            <LogOut className="h-4 w-4" />
+            <span className="text-sm">Leave</span>
+          </button>
           <div className="flex items-center gap-2">
             <Film className="h-5 w-5 text-red-500" />
             <span className="font-mono font-bold">{roomCode}</span>
@@ -128,7 +137,7 @@ export default function SwipeContainer({
       <div className="flex flex-1 items-center justify-center px-4 py-8">
         <div
           {...bind()}
-          className="touch-none select-none"
+          className="touch-none select-none w-[400px]"
           style={{ cursor: isAnimating ? 'default' : 'grab' }}
         >
           <MovieCard

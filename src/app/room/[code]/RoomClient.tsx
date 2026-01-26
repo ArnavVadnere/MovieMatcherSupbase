@@ -121,18 +121,28 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   }, [room.id, supabase]);
 
   // Load movies when room becomes active
-  const loadMovies = useCallback(async () => {
+  const loadMovies = useCallback(async (retryCount = 0) => {
     setIsLoadingMovies(true);
     try {
       const response = await fetch(`/api/movies?room_id=${room.id}`);
       const data = await response.json();
-      if (data.movies) {
+      if (data.movies && data.movies.length > 0) {
         setMovies(data.movies);
+        setIsLoadingMovies(false);
+      } else if (retryCount < 3) {
+        // Retry a few times with a delay if movies aren't ready yet
+        setTimeout(() => loadMovies(retryCount + 1), 1000);
+      } else {
+        console.error('No movies available after retries');
+        setIsLoadingMovies(false);
       }
     } catch (error) {
       console.error('Failed to load movies:', error);
-    } finally {
-      setIsLoadingMovies(false);
+      if (retryCount < 3) {
+        setTimeout(() => loadMovies(retryCount + 1), 1000);
+      } else {
+        setIsLoadingMovies(false);
+      }
     }
   }, [room.id]);
 
@@ -249,6 +259,7 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
       <SwipeContainer
         movie={currentMovie}
         onSwipe={handleSwipe}
+        onLeave={handleLeaveRoom}
         progress={{ current: currentMovieIndex + 1, total: movies.length }}
         roomCode={room.code}
         members={room.members}

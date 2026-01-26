@@ -175,21 +175,24 @@ export async function PATCH(request: NextRequest) {
           .filter((movie) => movie.poster_url && movie.overview)
       );
 
-      // Upsert movies into database (includes rating)
-      for (const movie of movies) {
-        await supabase.from('movies').upsert(
-          {
-            id: movie.id,
-            title: movie.title,
-            poster_url: movie.poster_url,
-            overview: movie.overview,
-            release_year: movie.release_year,
-            genres: movie.genres,
-            rating: movie.rating,
-            cached_at: new Date().toISOString(),
-          },
-          { onConflict: 'id' }
-        );
+      // Upsert movies into database in bulk for better performance
+      const movieRecords = movies.map((movie) => ({
+        id: movie.id,
+        title: movie.title,
+        poster_url: movie.poster_url,
+        overview: movie.overview,
+        release_year: movie.release_year,
+        genres: movie.genres,
+        rating: movie.rating,
+        cached_at: new Date().toISOString(),
+      }));
+
+      const { error: movieError } = await supabase
+        .from('movies')
+        .upsert(movieRecords, { onConflict: 'id' });
+
+      if (movieError) {
+        console.error('Failed to upsert movies:', movieError);
       }
 
       // Add movies to room_movies
@@ -207,12 +210,25 @@ export async function PATCH(request: NextRequest) {
 
       if (insertError) {
         console.error('Failed to insert room movies:', insertError);
+        return NextResponse.json({ error: 'Failed to set up movies for room' }, { status: 500 });
+      }
+
+      // Verify movies were inserted before proceeding
+      const { count } = await supabase
+        .from('room_movies')
+        .select('*', { count: 'exact', head: true })
+        .eq('room_id', room_id);
+
+      if (!count || count === 0) {
+        return NextResponse.json({ error: 'No movies available for room' }, { status: 500 });
       }
     } catch (error) {
       console.error('Failed to fetch movies from TMDB:', error);
+      return NextResponse.json({ error: 'Failed to fetch movies' }, { status: 500 });
     }
   }
 
+  // Only update status after movies are ready (if starting)
   const { error } = await supabase
     .from('rooms')
     .update({ status })

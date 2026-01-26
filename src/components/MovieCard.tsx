@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { Star, Calendar } from 'lucide-react';
 import type { Movie } from '@/types';
 import { cn } from '@/lib/utils';
@@ -32,13 +31,10 @@ export default function MovieCard({
       {/* Poster Image */}
       <div className="relative h-[70%] w-full">
         {movie.poster_url ? (
-          <Image
+          <img
             src={movie.poster_url}
             alt={movie.title}
-            fill
-            className="object-cover"
-            priority
-            sizes="(max-width: 768px) 100vw, 400px"
+            className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-gray-800">
