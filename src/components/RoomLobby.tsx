@@ -158,23 +158,30 @@ export default function RoomLobby({
               Leave Room
             </button>
             {isHost && (
-              <button
-                onClick={handleStart}
-                disabled={room.members.length < 1 || isStarting}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-500 px-6 py-3 font-medium transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isStarting ? (
-                  <>
-                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    Starting...
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-5 w-5" />
-                    Start Swiping
-                  </>
+              <div className="flex flex-1 flex-col gap-2">
+                <button
+                  onClick={handleStart}
+                  disabled={room.members.length < 2 || isStarting}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-500 px-6 py-3 font-medium transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isStarting ? (
+                    <>
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      Starting...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-5 w-5" />
+                      Start Swiping
+                    </>
+                  )}
+                </button>
+                {room.members.length < 2 && (
+                  <p className="text-center text-sm text-yellow-500">
+                    Need at least 2 members to start
+                  </p>
                 )}
-              </button>
+              </div>
             )}
           </div>
         </div>

@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generateRoomCode } from '@/lib/utils';
+import { getPopularMovies, getTopRatedMovies, getNowPlayingMovies, transformTMDBMovie } from '@/lib/tmdb';
+
+// Fisher-Yates shuffle
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 // GET /api/rooms?code=ABC123
 export async function GET(request: NextRequest) {
@@ -127,17 +138,78 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Only the host can update room status' }, { status: 403 });
   }
 
-  // If starting room, fetch and add movies
+  // If starting room, fetch and add movies directly (no internal fetch needed)
   if (status === 'active') {
-    // Fetch movies from TMDB and add to room
-    const moviesResponse = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/movies/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room_id }),
-    });
+    try {
+      // Fetch movies from multiple TMDB endpoints with random pages for variety
+      const allMovies = [];
 
-    if (!moviesResponse.ok) {
-      console.error('Failed to fetch movies for room');
+      // Get random pages (TMDB has up to 500 pages of popular movies)
+      const getRandomPage = () => Math.floor(Math.random() * 20) + 1; // Pages 1-20
+
+      // Fetch from different endpoints for variety
+      const fetchPromises = [
+        getPopularMovies(getRandomPage()),
+        getTopRatedMovies(getRandomPage()),
+        getNowPlayingMovies(1), // Now playing has fewer pages
+      ];
+
+      const responses = await Promise.all(fetchPromises);
+      for (const response of responses) {
+        allMovies.push(...response.results);
+      }
+
+      // Remove duplicates by movie ID
+      const uniqueMoviesMap = new Map();
+      for (const movie of allMovies) {
+        if (!uniqueMoviesMap.has(movie.id)) {
+          uniqueMoviesMap.set(movie.id, movie);
+        }
+      }
+      const uniqueMovies = Array.from(uniqueMoviesMap.values());
+
+      // Transform, filter, and shuffle movies
+      const movies = shuffleArray(
+        uniqueMovies
+          .map(transformTMDBMovie)
+          .filter((movie) => movie.poster_url && movie.overview)
+      );
+
+      // Upsert movies into database (includes rating)
+      for (const movie of movies) {
+        await supabase.from('movies').upsert(
+          {
+            id: movie.id,
+            title: movie.title,
+            poster_url: movie.poster_url,
+            overview: movie.overview,
+            release_year: movie.release_year,
+            genres: movie.genres,
+            rating: movie.rating,
+            cached_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      }
+
+      // Add movies to room_movies
+      const roomMovies = movies.map((movie, index) => ({
+        room_id,
+        movie_id: movie.id,
+        order_index: index,
+      }));
+
+      // Delete existing room movies first
+      await supabase.from('room_movies').delete().eq('room_id', room_id);
+
+      // Insert new room movies
+      const { error: insertError } = await supabase.from('room_movies').insert(roomMovies);
+
+      if (insertError) {
+        console.error('Failed to insert room movies:', insertError);
+      }
+    } catch (error) {
+      console.error('Failed to fetch movies from TMDB:', error);
     }
   }
 

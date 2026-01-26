@@ -38,6 +38,7 @@ export default function MovieCard({
             fill
             className="object-cover"
             priority
+            sizes="(max-width: 768px) 100vw, 400px"
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-gray-800">

@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getPopularMovies, transformTMDBMovie } from '@/lib/tmdb';
+import { getPopularMovies, getTopRatedMovies, getNowPlayingMovies, transformTMDBMovie } from '@/lib/tmdb';
+
+// Fisher-Yates shuffle
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 // POST /api/movies/fetch - Fetch movies from TMDB and add to room
 export async function POST(request: NextRequest) {
@@ -33,21 +43,41 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Fetch popular movies from TMDB (multiple pages)
-    const pages = [1, 2, 3];
+    // Fetch movies from multiple TMDB endpoints with random pages for variety
     const allMovies = [];
 
-    for (const page of pages) {
-      const tmdbResponse = await getPopularMovies(page);
-      allMovies.push(...tmdbResponse.results);
+    // Get random pages (TMDB has up to 500 pages of popular movies)
+    const getRandomPage = () => Math.floor(Math.random() * 20) + 1; // Pages 1-20
+
+    // Fetch from different endpoints for variety
+    const fetchPromises = [
+      getPopularMovies(getRandomPage()),
+      getTopRatedMovies(getRandomPage()),
+      getNowPlayingMovies(1), // Now playing has fewer pages
+    ];
+
+    const responses = await Promise.all(fetchPromises);
+    for (const response of responses) {
+      allMovies.push(...response.results);
     }
 
-    // Transform and filter movies
-    const movies = allMovies
-      .map(transformTMDBMovie)
-      .filter((movie) => movie.poster_url && movie.overview);
+    // Remove duplicates by movie ID
+    const uniqueMoviesMap = new Map();
+    for (const movie of allMovies) {
+      if (!uniqueMoviesMap.has(movie.id)) {
+        uniqueMoviesMap.set(movie.id, movie);
+      }
+    }
+    const uniqueMovies = Array.from(uniqueMoviesMap.values());
 
-    // Upsert movies into database
+    // Transform, filter, and shuffle movies
+    const movies = shuffleArray(
+      uniqueMovies
+        .map(transformTMDBMovie)
+        .filter((movie) => movie.poster_url && movie.overview)
+    );
+
+    // Upsert movies into database (now includes rating)
     for (const movie of movies) {
       await supabase.from('movies').upsert(
         {
@@ -57,6 +87,7 @@ export async function POST(request: NextRequest) {
           overview: movie.overview,
           release_year: movie.release_year,
           genres: movie.genres,
+          rating: movie.rating,
           cached_at: new Date().toISOString(),
         },
         { onConflict: 'id' }
