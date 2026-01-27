@@ -16,7 +16,7 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-surface-950"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black"
       >
         {/* Background - Blurred poster */}
         <div className="absolute inset-0 overflow-hidden">
@@ -30,7 +30,7 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
               className="h-full w-full object-cover blur-3xl"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-b from-surface-950/80 via-surface-950/60 to-surface-950" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/60 to-black" />
         </div>
 
         {/* Close Button */}
@@ -39,7 +39,7 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
           onClick={onDismiss}
-          className="absolute right-6 top-6 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-surface-800/50 text-surface-400 backdrop-blur-sm transition-colors hover:bg-surface-700/50 hover:text-surface-200"
+          className="absolute right-6 top-6 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white/60 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
         >
           <X className="h-5 w-5" />
         </motion.button>
@@ -80,8 +80,8 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-surface-800">
-                  <span className="text-surface-400">No poster</span>
+                <div className="flex h-full w-full items-center justify-center bg-neutral-800">
+                  <span className="text-neutral-400">No poster</span>
                 </div>
               )}
 
@@ -108,24 +108,23 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
               {movie.title}
             </h2>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-surface-400">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-white/60">
               {movie.release_year > 0 && (
                 <span>{movie.release_year}</span>
               )}
               {movie.release_year > 0 && movie.genres.length > 0 && (
-                <span className="text-surface-600">·</span>
+                <span className="text-white/30">·</span>
               )}
               {movie.genres.slice(0, 2).map((genre, i) => (
                 <span key={genre}>
                   {genre}
                   {i < Math.min(movie.genres.length, 2) - 1 && (
-                    <span className="text-surface-600">, </span>
+                    <span className="text-white/30">, </span>
                   )}
                 </span>
               ))}
             </div>
           </motion.div>
-
 
           {/* Actions */}
           <motion.div
@@ -140,7 +139,6 @@ export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
             >
               Continue swiping
             </button>
-
           </motion.div>
         </div>
 
