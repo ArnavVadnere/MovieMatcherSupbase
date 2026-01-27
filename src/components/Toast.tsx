@@ -37,15 +37,15 @@ function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: 
   }, [toast.id, onDismiss]);
 
   const icons = {
-    join: <UserPlus className="h-5 w-5 text-green-500" />,
-    leave: <UserMinus className="h-5 w-5 text-red-500" />,
-    info: <Info className="h-5 w-5 text-blue-500" />,
+    join: <UserPlus className="h-4 w-4 text-emerald-500" />,
+    leave: <UserMinus className="h-4 w-4 text-surface-400" />,
+    info: <Info className="h-4 w-4 text-accent-500" />,
   };
 
   const backgrounds = {
-    join: 'bg-green-500/10 border-green-500/20',
-    leave: 'bg-red-500/10 border-red-500/20',
-    info: 'bg-blue-500/10 border-blue-500/20',
+    join: 'bg-surface-900/90 border-emerald-500/20',
+    leave: 'bg-surface-900/90 border-surface-700',
+    info: 'bg-surface-900/90 border-accent-500/20',
   };
 
   return (
@@ -53,15 +53,16 @@ function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: 
       initial={{ opacity: 0, y: 20, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -20, scale: 0.95 }}
-      className={`flex items-center gap-3 rounded-lg border px-4 py-3 shadow-lg backdrop-blur-sm ${backgrounds[toast.type]}`}
+      transition={{ duration: 0.2 }}
+      className={`flex items-center gap-3 rounded-xl border px-4 py-3 shadow-xl backdrop-blur-md ${backgrounds[toast.type]}`}
     >
       {icons[toast.type]}
-      <p className="text-sm font-medium">{toast.message}</p>
+      <p className="text-sm text-surface-100">{toast.message}</p>
       <button
         onClick={() => onDismiss(toast.id)}
-        className="ml-2 rounded p-1 transition-colors hover:bg-white/10"
+        className="ml-2 rounded-lg p-1 text-surface-500 transition-colors hover:bg-surface-800 hover:text-surface-300"
       >
-        <X className="h-4 w-4 text-gray-400" />
+        <X className="h-4 w-4" />
       </button>
     </motion.div>
   );

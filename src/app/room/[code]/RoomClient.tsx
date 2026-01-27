@@ -2,11 +2,14 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { Room, RoomMember, User, Movie, Match } from '@/types';
 import RoomLobby from '@/components/RoomLobby';
 import SwipeContainer from '@/components/SwipeContainer';
 import MatchScreen from '@/components/MatchScreen';
+import SessionRecap from '@/components/SessionRecap';
 import Toast, { type ToastMessage } from '@/components/Toast';
 
 interface RoomWithDetails extends Room {
@@ -27,7 +30,9 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   const [isLoadingMovies, setIsLoadingMovies] = useState(false);
   const [match, setMatch] = useState<Match | null>(null);
   const [showMatchScreen, setShowMatchScreen] = useState(false);
+  const [sessionMatches, setSessionMatches] = useState<(Match & { movie: Movie })[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [sessionStartTime] = useState<Date>(new Date());
 
   const supabase = createClient();
   const previousMembersRef = useRef<Set<string>>(
@@ -35,10 +40,6 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   );
 
   const isHost = room.host_id === currentUser.id;
-
-  useEffect(() => {
-    console.log('Movies state changed:', movies);
-  }, [movies]);
 
   const addToast = useCallback((type: ToastMessage['type'], message: string) => {
     const id = crypto.randomUUID();
@@ -154,8 +155,10 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
             .single();
 
           if (movieData) {
-            setMatch({ ...payload.new, movie: movieData } as Match);
+            const matchWithMovie = { ...payload.new, movie: movieData } as Match & { movie: Movie };
+            setMatch(matchWithMovie);
             setShowMatchScreen(true);
+            setSessionMatches((prev) => [...prev, matchWithMovie]);
           }
         }
       )
@@ -173,15 +176,11 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
       try {
         const response = await fetch(`/api/movies?room_id=${room.id}`);
         const data = await response.json();
-        console.log('API Response:', data);
-        console.log('Movies array:', data.movies);
         if (data.movies) {
-          console.log('Setting movies to state:', data.movies);
           setMovies(data.movies);
-          setIsLoadingMovies(false); // ADD THIS
+          setIsLoadingMovies(false);
         } else {
-          console.log('No movies in response');
-          setIsLoadingMovies(false); // ADD THIS
+          setIsLoadingMovies(false);
         }
       } catch (error) {
         console.error('Failed to load movies:', error);
@@ -254,6 +253,12 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
     setMatch(null);
   };
 
+  const getSessionDuration = () => {
+    const now = new Date();
+    const diffMs = now.getTime() - sessionStartTime.getTime();
+    return Math.floor(diffMs / 60000);
+  };
+
   // Show match screen if there's a match
   if (showMatchScreen && match?.movie) {
     return <MatchScreen movie={match.movie} onDismiss={handleDismissMatch} />;
@@ -279,47 +284,35 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
   if (room.status === 'active') {
     const currentMovie = movies[currentMovieIndex];
 
-    console.log('Render check:', {
-      moviesLength: movies.length,
-      currentMovieIndex,
-      currentMovie,
-      isLoadingMovies,
-    });
-
     if (isLoadingMovies) {
       return (
-        <div className="flex min-h-screen items-center justify-center">
-          <div className="text-center">
-            <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-red-500 border-t-transparent" />
-            <p className="text-gray-400">Loading movies...</p>
-          </div>
-        </div>
+        <main className="flex min-h-screen flex-col items-center justify-center bg-surface-950">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-center"
+          >
+            <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-accent-500" />
+            <p className="text-sm text-surface-400">Loading movies...</p>
+          </motion.div>
+        </main>
       );
     }
 
     if (!currentMovie) {
+      // Show session recap when done swiping
       return (
-        <div className="flex min-h-screen items-center justify-center">
-          <div className="text-center">
-            <p className="mb-4 text-xl font-semibold">No more movies!</p>
-            <p className="text-gray-400">You&apos;ve swiped through all available movies.</p>
-            <button
-              onClick={handleLeaveRoom}
-              className="mt-6 rounded-lg bg-gray-800 px-6 py-3 transition-colors hover:bg-gray-700"
-            >
-              Return to Dashboard
-            </button>
-          </div>
-        </div>
+        <SessionRecap
+          matches={sessionMatches}
+          members={room.members}
+          sessionDuration={getSessionDuration()}
+          onClose={() => router.push('/dashboard')}
+        />
       );
     }
 
     return (
       <>
-        {console.log('About to render SwipeContainer with:', {
-          currentMovie,
-          members: room.members,
-        })}
         <SwipeContainer
           movie={currentMovie}
           onSwipe={handleSwipe}
@@ -333,18 +326,13 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
     );
   }
 
-  // Room completed
+  // Room completed - show recap
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <div className="text-center">
-        <p className="mb-4 text-xl font-semibold">Room ended</p>
-        <button
-          onClick={() => router.push('/dashboard')}
-          className="rounded-lg bg-red-500 px-6 py-3 transition-colors hover:bg-red-600"
-        >
-          Return to Dashboard
-        </button>
-      </div>
-    </div>
+    <SessionRecap
+      matches={sessionMatches}
+      members={room.members}
+      sessionDuration={getSessionDuration()}
+      onClose={() => router.push('/dashboard')}
+    />
   );
 }

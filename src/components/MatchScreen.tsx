@@ -1,11 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Star, Calendar, X } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import type { Movie } from '@/types';
-import Confetti from './Confetti';
 
 interface MatchScreenProps {
   movie: Movie;
@@ -13,124 +10,148 @@ interface MatchScreenProps {
 }
 
 export default function MatchScreen({ movie, onDismiss }: MatchScreenProps) {
-  const [showConfetti, setShowConfetti] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowConfetti(false);
-    }, 5000);
-
-    return () => clearTimeout(timer);
-  }, []);
-
   return (
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-surface-950"
       >
-        {showConfetti && <Confetti />}
+        {/* Background - Blurred poster */}
+        <div className="absolute inset-0 overflow-hidden">
+          {movie.poster_url && (
+            <motion.img
+              initial={{ scale: 1.1, opacity: 0 }}
+              animate={{ scale: 1, opacity: 0.15 }}
+              transition={{ duration: 1.2, ease: 'easeOut' }}
+              src={movie.poster_url}
+              alt=""
+              className="h-full w-full object-cover blur-3xl"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-b from-surface-950/80 via-surface-950/60 to-surface-950" />
+        </div>
 
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-          className="relative w-full max-w-md text-center"
+        {/* Close Button */}
+        <motion.button
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5 }}
+          onClick={onDismiss}
+          className="absolute right-6 top-6 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-surface-800/50 text-surface-400 backdrop-blur-sm transition-colors hover:bg-surface-700/50 hover:text-surface-200"
         >
-          {/* Close Button */}
-          <button
-            onClick={onDismiss}
-            className="absolute -right-2 -top-2 z-10 rounded-full bg-gray-800 p-2 transition-colors hover:bg-gray-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <X className="h-5 w-5" />
+        </motion.button>
 
-          {/* Match Text */}
+        {/* Content */}
+        <div className="relative z-10 flex flex-col items-center px-6 py-12">
+          {/* Match Label */}
           <motion.div
-            initial={{ y: -20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.4 }}
-            className="mb-6"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2, duration: 0.6 }}
+            className="mb-8 text-center"
           >
-            <div className="mb-2 flex items-center justify-center gap-2">
-              <Sparkles className="h-8 w-8 text-yellow-500" />
-              <span className="bg-gradient-to-r from-yellow-500 to-red-500 bg-clip-text text-5xl font-bold text-transparent">
-                It&apos;s a Match!
-              </span>
-              <Sparkles className="h-8 w-8 text-yellow-500" />
-            </div>
-            <p className="text-gray-400">Everyone wants to watch this movie!</p>
+            <p className="mb-1 text-xs font-medium uppercase tracking-[0.3em] text-accent-400">
+              Everyone agreed
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              It&apos;s a match
+            </h1>
           </motion.div>
 
-          {/* Movie Card */}
+          {/* Movie Poster */}
           <motion.div
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.6 }}
-            className="overflow-hidden rounded-2xl bg-gray-900"
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ delay: 0.4, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="relative mb-8"
           >
+            {/* Glow effect behind poster */}
+            <div className="absolute -inset-4 rounded-3xl bg-accent-500/20 blur-2xl" />
+
             {/* Poster */}
-            <div className="relative h-64 w-full">
+            <div className="relative aspect-[2/3] w-64 overflow-hidden rounded-2xl shadow-2xl shadow-black/50 sm:w-72">
               {movie.poster_url ? (
-                <Image
+                <img
                   src={movie.poster_url}
                   alt={movie.title}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 400px"
-                  className="object-cover"
+                  className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full items-center justify-center bg-gray-800">
-                  <span className="text-6xl">🎬</span>
+                <div className="flex h-full w-full items-center justify-center bg-surface-800">
+                  <span className="text-surface-400">No poster</span>
                 </div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-transparent" />
-            </div>
 
-            {/* Info */}
-            <div className="p-6">
-              <h2 className="mb-2 text-2xl font-bold">{movie.title}</h2>
-
-              <div className="mb-4 flex items-center justify-center gap-4 text-sm text-gray-400">
-                {movie.release_year > 0 && (
-                  <span className="flex items-center gap-1">
-                    <Calendar className="h-4 w-4" />
-                    {movie.release_year}
-                  </span>
-                )}
-                {movie.rating && (
-                  <span className="flex items-center gap-1">
-                    <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" />
+              {/* Rating badge */}
+              {movie.rating && movie.rating > 0 && (
+                <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 backdrop-blur-sm">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  <span className="text-sm font-medium text-white">
                     {movie.rating.toFixed(1)}
                   </span>
-                )}
-              </div>
-
-              {/* Genres */}
-              <div className="mb-4 flex flex-wrap justify-center gap-2">
-                {movie.genres.slice(0, 3).map((genre) => (
-                  <span key={genre} className="rounded-full bg-gray-800 px-3 py-1 text-xs">
-                    {genre}
-                  </span>
-                ))}
-              </div>
-
-              <p className="line-clamp-3 text-sm text-gray-400">{movie.overview}</p>
+                </div>
+              )}
             </div>
           </motion.div>
 
-          {/* Continue Button */}
-          <motion.button
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.8 }}
-            onClick={onDismiss}
-            className="mt-6 w-full rounded-lg bg-gradient-to-r from-yellow-500 to-red-500 px-6 py-4 font-semibold transition-all hover:shadow-lg hover:shadow-red-500/25"
+          {/* Movie Info */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6, duration: 0.6 }}
+            className="mb-8 max-w-sm text-center"
           >
-            Keep Swiping
-          </motion.button>
+            <h2 className="mb-2 text-2xl font-semibold text-white">
+              {movie.title}
+            </h2>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-surface-400">
+              {movie.release_year > 0 && (
+                <span>{movie.release_year}</span>
+              )}
+              {movie.release_year > 0 && movie.genres.length > 0 && (
+                <span className="text-surface-600">·</span>
+              )}
+              {movie.genres.slice(0, 2).map((genre, i) => (
+                <span key={genre}>
+                  {genre}
+                  {i < Math.min(movie.genres.length, 2) - 1 && (
+                    <span className="text-surface-600">, </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          </motion.div>
+
+
+          {/* Actions */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.8, duration: 0.6 }}
+            className="flex w-full max-w-xs flex-col gap-3"
+          >
+            <button
+              onClick={onDismiss}
+              className="flex items-center justify-center gap-2 rounded-xl bg-accent-500 py-4 text-sm font-medium text-white transition-all duration-200 hover:bg-accent-400 hover:shadow-glow"
+            >
+              Continue swiping
+            </button>
+
+          </motion.div>
+        </div>
+
+        {/* Subtle animated ring */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: [0, 0.5, 0], scale: [0.8, 1.2, 1.4] }}
+          transition={{ delay: 0.3, duration: 2, ease: 'easeOut' }}
+          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        >
+          <div className="h-96 w-96 rounded-full border border-accent-500/30" />
         </motion.div>
       </motion.div>
     </AnimatePresence>
