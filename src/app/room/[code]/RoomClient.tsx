@@ -286,14 +286,14 @@ export default function RoomClient({ initialRoom, currentUser }: RoomClientProps
 
     if (isLoadingMovies) {
       return (
-        <main className="flex min-h-screen flex-col items-center justify-center bg-surface-950">
+        <main className="flex min-h-screen flex-col items-center justify-center bg-black">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             className="text-center"
           >
             <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-accent-500" />
-            <p className="text-sm text-surface-400">Loading movies...</p>
+            <p className="text-sm text-white/50">Loading movies...</p>
           </motion.div>
         </main>
       );

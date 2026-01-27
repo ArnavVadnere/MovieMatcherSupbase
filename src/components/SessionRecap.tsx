@@ -17,17 +17,8 @@ export default function SessionRecap({
   sessionDuration = 0,
   onClose,
 }: SessionRecapProps) {
-  const formatDuration = (minutes: number) => {
-    if (minutes < 1) return 'Less than a minute';
-    if (minutes === 1) return '1 minute';
-    if (minutes < 60) return `${minutes} minutes`;
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return `${hours}h ${mins}m`;
-  };
-
   return (
-    <main className="min-h-screen bg-surface-950">
+    <main className="min-h-screen bg-black">
       {/* Background gradient */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute left-1/2 top-1/4 h-[800px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-500/10 blur-3xl" />
@@ -56,28 +47,28 @@ export default function SessionRecap({
           transition={{ delay: 0.2, duration: 0.6 }}
           className="mb-10 grid grid-cols-3 gap-4"
         >
-          <div className="rounded-2xl bg-surface-900/50 p-4 text-center backdrop-blur-sm">
+          <div className="rounded-2xl bg-white/5 p-4 text-center backdrop-blur-sm">
             <div className="mb-1 text-2xl font-semibold text-white">
               {matches.length}
             </div>
-            <div className="text-2xs uppercase tracking-wider text-surface-400">
+            <div className="text-2xs uppercase tracking-wider text-white/50">
               Matches
             </div>
           </div>
-          <div className="rounded-2xl bg-surface-900/50 p-4 text-center backdrop-blur-sm">
+          <div className="rounded-2xl bg-white/5 p-4 text-center backdrop-blur-sm">
             <div className="mb-1 text-2xl font-semibold text-white">
               {members.length}
             </div>
-            <div className="text-2xs uppercase tracking-wider text-surface-400">
+            <div className="text-2xs uppercase tracking-wider text-white/50">
               People
             </div>
           </div>
-          <div className="rounded-2xl bg-surface-900/50 p-4 text-center backdrop-blur-sm">
+          <div className="rounded-2xl bg-white/5 p-4 text-center backdrop-blur-sm">
             <div className="mb-1 flex items-center justify-center text-xl font-semibold text-white">
               <Clock className="mr-1 h-4 w-4" />
               {sessionDuration || '--'}
             </div>
-            <div className="text-2xs uppercase tracking-wider text-surface-400">
+            <div className="text-2xs uppercase tracking-wider text-white/50">
               Minutes
             </div>
           </div>
@@ -91,7 +82,7 @@ export default function SessionRecap({
             transition={{ delay: 0.4, duration: 0.6 }}
             className="mb-10"
           >
-            <h2 className="mb-4 text-sm font-medium text-surface-400">
+            <h2 className="mb-4 text-sm font-medium text-white/50">
               Movies everyone loved
             </h2>
             <div className="space-y-3">
@@ -101,10 +92,10 @@ export default function SessionRecap({
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.5 + index * 0.1 }}
-                  className="group flex items-center gap-4 rounded-xl bg-surface-900/50 p-3 backdrop-blur-sm transition-colors hover:bg-surface-800/50"
+                  className="group flex items-center gap-4 rounded-xl bg-white/5 p-3 backdrop-blur-sm transition-colors hover:bg-white/10"
                 >
                   {/* Poster thumbnail */}
-                  <div className="h-16 w-11 flex-shrink-0 overflow-hidden rounded-lg bg-surface-800">
+                  <div className="h-16 w-11 flex-shrink-0 overflow-hidden rounded-lg bg-neutral-800">
                     {match.movie.poster_url ? (
                       <img
                         src={match.movie.poster_url}
@@ -112,7 +103,7 @@ export default function SessionRecap({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-xs text-surface-500">
+                      <div className="flex h-full w-full items-center justify-center text-xs text-neutral-500">
                         N/A
                       </div>
                     )}
@@ -123,7 +114,7 @@ export default function SessionRecap({
                     <h3 className="truncate text-sm font-medium text-white">
                       {match.movie.title}
                     </h3>
-                    <div className="mt-0.5 flex items-center gap-2 text-xs text-surface-400">
+                    <div className="mt-0.5 flex items-center gap-2 text-xs text-white/50">
                       {match.movie.release_year > 0 && (
                         <span>{match.movie.release_year}</span>
                       )}
@@ -135,7 +126,6 @@ export default function SessionRecap({
                       )}
                     </div>
                   </div>
-
                 </motion.div>
               ))}
             </div>
@@ -148,9 +138,9 @@ export default function SessionRecap({
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.6 }}
-            className="mb-10 rounded-2xl bg-surface-900/50 p-8 text-center backdrop-blur-sm"
+            className="mb-10 rounded-2xl bg-white/5 p-8 text-center backdrop-blur-sm"
           >
-            <p className="text-surface-400">
+            <p className="text-white/50">
               No matches this session. Try again with different preferences.
             </p>
           </motion.div>
@@ -163,14 +153,14 @@ export default function SessionRecap({
           transition={{ delay: 0.6, duration: 0.6 }}
           className="mb-10"
         >
-          <h2 className="mb-4 text-sm font-medium text-surface-400">
+          <h2 className="mb-4 text-sm font-medium text-white/50">
             Participants
           </h2>
           <div className="flex -space-x-2">
             {members.map((member, i) => (
               <div
                 key={member.id}
-                className="relative h-10 w-10 rounded-full border-2 border-surface-950 bg-surface-800"
+                className="relative h-10 w-10 rounded-full border-2 border-black bg-neutral-800"
                 style={{ zIndex: members.length - i }}
               >
                 {member.user.avatar_url ? (
@@ -180,7 +170,7 @@ export default function SessionRecap({
                     className="h-full w-full rounded-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-sm font-medium text-surface-400">
+                  <div className="flex h-full w-full items-center justify-center text-sm font-medium text-white/50">
                     {(member.user.display_name || 'U').charAt(0).toUpperCase()}
                   </div>
                 )}
