@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generateRoomCode } from '@/lib/utils';
-import { getPopularMovies, transformTMDBMovie } from '@/lib/tmdb';
+import { discoverMovies, transformTMDBMovie } from '@/lib/tmdb';
+import { getTMDBProviderIds } from '@/types';
 
 // GET /api/rooms?code=ABC123
 export async function GET(request: NextRequest) {
@@ -113,8 +114,12 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Room ID and status are required' }, { status: 400 });
   }
 
-  // Verify user is host
-  const { data: room } = await supabase.from('rooms').select('host_id').eq('id', room_id).single();
+  // Verify user is host and get room details
+  const { data: room } = await supabase
+    .from('rooms')
+    .select('host_id, streaming_platforms')
+    .eq('id', room_id)
+    .single();
 
   if (!room || room.host_id !== user.id) {
     return NextResponse.json({ error: 'Only the host can update room status' }, { status: 403 });
@@ -123,15 +128,24 @@ export async function PATCH(request: NextRequest) {
   // If starting room, fetch and add movies directly
   if (status === 'active') {
     try {
-      // Fetch popular movies from TMDB (with delays to avoid rate limiting)
+      // Get TMDB provider IDs from selected platforms
+      const providerIds = getTMDBProviderIds(room.streaming_platforms || []);
+      console.log('Filtering by streaming providers:', providerIds);
+
+      // Fetch movies from TMDB filtered by streaming platforms
       const allMovies = [];
 
-      // Only fetch 2 pages to reduce API calls
-      for (const page of [1, 2]) {
-        const tmdbResponse = await getPopularMovies(page);
+      // Fetch 3 pages to get more variety
+      for (const page of [1, 2, 3]) {
+        const tmdbResponse = await discoverMovies({
+          page,
+          watchProviders: providerIds.length > 0 ? providerIds : undefined,
+          watchRegion: 'US',
+          sortBy: 'popularity.desc',
+        });
         allMovies.push(...tmdbResponse.results);
         // Add small delay between requests to avoid 429
-        if (page < 2) {
+        if (page < 3) {
           await new Promise((resolve) => setTimeout(resolve, 250));
         }
       }
