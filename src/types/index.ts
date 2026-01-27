@@ -66,18 +66,26 @@ export interface StreamingPlatform {
   id: string;
   name: string;
   logo_url: string;
+  tmdb_provider_id: number;
 }
 
 export const STREAMING_PLATFORMS: StreamingPlatform[] = [
-  { id: 'netflix', name: 'Netflix', logo_url: '/platforms/netflix.svg' },
-  { id: 'amazon_prime', name: 'Amazon Prime Video', logo_url: '/platforms/prime.svg' },
-  { id: 'disney_plus', name: 'Disney+', logo_url: '/platforms/disney.svg' },
-  { id: 'hulu', name: 'Hulu', logo_url: '/platforms/hulu.svg' },
-  { id: 'hbo_max', name: 'Max', logo_url: '/platforms/max.svg' },
-  { id: 'apple_tv', name: 'Apple TV+', logo_url: '/platforms/apple.svg' },
-  { id: 'paramount_plus', name: 'Paramount+', logo_url: '/platforms/paramount.svg' },
-  { id: 'peacock', name: 'Peacock', logo_url: '/platforms/peacock.svg' },
+  { id: 'netflix', name: 'Netflix', logo_url: '/platforms/netflix.svg', tmdb_provider_id: 8 },
+  { id: 'amazon_prime', name: 'Amazon Prime Video', logo_url: '/platforms/prime.svg', tmdb_provider_id: 9 },
+  { id: 'disney_plus', name: 'Disney+', logo_url: '/platforms/disney.svg', tmdb_provider_id: 337 },
+  { id: 'hulu', name: 'Hulu', logo_url: '/platforms/hulu.svg', tmdb_provider_id: 15 },
+  { id: 'hbo_max', name: 'Max', logo_url: '/platforms/max.svg', tmdb_provider_id: 1899 },
+  { id: 'apple_tv', name: 'Apple TV+', logo_url: '/platforms/apple.svg', tmdb_provider_id: 350 },
+  { id: 'paramount_plus', name: 'Paramount+', logo_url: '/platforms/paramount.svg', tmdb_provider_id: 531 },
+  { id: 'peacock', name: 'Peacock', logo_url: '/platforms/peacock.svg', tmdb_provider_id: 386 },
 ];
+
+// Helper to get TMDB provider IDs from platform IDs
+export function getTMDBProviderIds(platformIds: string[]): number[] {
+  return STREAMING_PLATFORMS
+    .filter((p) => platformIds.includes(p.id))
+    .map((p) => p.tmdb_provider_id);
+}
 
 export interface TMDBMovie {
   id: number;

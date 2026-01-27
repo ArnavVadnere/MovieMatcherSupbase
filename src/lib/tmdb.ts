@@ -83,6 +83,8 @@ export async function discoverMovies(
     minRating?: number;
     year?: number;
     sortBy?: string;
+    watchProviders?: number[];
+    watchRegion?: string;
   } = {}
 ): Promise<TMDBResponse> {
   const queryParams: Record<string, string> = {
@@ -103,6 +105,12 @@ export async function discoverMovies(
 
   if (params.year) {
     queryParams.primary_release_year = params.year.toString();
+  }
+
+  // Filter by streaming providers
+  if (params.watchProviders && params.watchProviders.length > 0) {
+    queryParams.with_watch_providers = params.watchProviders.join('|');
+    queryParams.watch_region = params.watchRegion || 'US';
   }
 
   return tmdbFetch<TMDBResponse>('/discover/movie', queryParams);
