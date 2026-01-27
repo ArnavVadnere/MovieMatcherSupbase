@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 
 export default function JoinRoomForm() {
   const [code, setCode] = useState('');
@@ -18,12 +18,11 @@ export default function JoinRoomForm() {
     const normalizedCode = code.toUpperCase().trim();
 
     if (normalizedCode.length !== 6) {
-      setError('Room code must be 6 characters');
+      setError('Enter a 6-character code');
       setIsLoading(false);
       return;
     }
 
-    // Verify room exists before navigating
     try {
       const response = await fetch(`/api/rooms?code=${normalizedCode}`);
       const data = await response.json();
@@ -35,42 +34,47 @@ export default function JoinRoomForm() {
       }
 
       if (data.room.status === 'completed') {
-        setError('This room has ended');
+        setError('Session has ended');
         setIsLoading(false);
         return;
       }
 
       router.push(`/room/${normalizedCode}`);
     } catch {
-      setError('Failed to verify room');
+      setError('Connection error');
       setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+    <form onSubmit={handleSubmit}>
       <div className="flex gap-2">
         <input
           type="text"
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="Enter room code"
+          onChange={(e) => {
+            setCode(e.target.value.toUpperCase());
+            setError(null);
+          }}
+          placeholder="ABC123"
           maxLength={6}
-          className="flex-1 rounded-lg bg-gray-800 px-4 py-3 font-mono text-lg uppercase tracking-widest placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500"
+          className="flex-1 rounded-xl border border-surface-300 bg-surface-100 px-4 py-3 font-mono text-sm font-medium uppercase tracking-wider text-surface-900 placeholder:text-surface-400 transition-all duration-200 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20"
         />
         <button
           type="submit"
           disabled={isLoading || code.length !== 6}
-          className="rounded-lg bg-green-500 px-6 py-3 font-medium transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex items-center justify-center rounded-xl bg-surface-200 px-4 text-surface-700 transition-all duration-200 hover:bg-surface-300 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {isLoading ? (
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <ArrowRight className="h-5 w-5" />
+            <ArrowRight className="h-4 w-4" />
           )}
         </button>
       </div>
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && (
+        <p className="mt-2 text-xs text-red-400">{error}</p>
+      )}
     </form>
   );
 }

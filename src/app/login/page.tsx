@@ -3,7 +3,8 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Film, ArrowLeft } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
 function LoginForm() {
@@ -38,21 +39,30 @@ function LoginForm() {
   return (
     <>
       {error && (
-        <div className="mb-4 rounded-lg bg-red-500/10 p-4 text-sm text-red-500">{error}</div>
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-600"
+        >
+          {error}
+        </motion.div>
       )}
 
-      <button
+      <motion.button
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
         onClick={handleGoogleLogin}
         disabled={isLoading}
-        className="flex w-full items-center justify-center gap-3 rounded-lg bg-white px-4 py-3 font-medium text-gray-900 transition-all hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-surface-200 bg-white px-4 py-3.5 text-sm font-medium text-surface-900 shadow-sm transition-all duration-200 hover:bg-surface-50 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isLoading ? (
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-surface-300 border-t-surface-900" />
         ) : (
           <GoogleIcon />
         )}
         {isLoading ? 'Signing in...' : 'Continue with Google'}
-      </button>
+      </motion.button>
     </>
   );
 }
@@ -61,9 +71,9 @@ function LoginFormFallback() {
   return (
     <button
       disabled
-      className="flex w-full items-center justify-center gap-3 rounded-lg bg-white px-4 py-3 font-medium text-gray-900 opacity-50"
+      className="flex w-full items-center justify-center gap-3 rounded-xl border border-surface-200 bg-white px-4 py-3.5 text-sm font-medium text-surface-900 opacity-50"
     >
-      <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-surface-300 border-t-surface-900" />
       Loading...
     </button>
   );
@@ -71,35 +81,64 @@ function LoginFormFallback() {
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center gap-2 text-gray-400 transition-colors hover:text-white"
+    <main className="flex min-h-screen flex-col items-center justify-center bg-gradient-premium px-4">
+      {/* Background decoration */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute left-1/2 top-1/3 h-[600px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-500/5 blur-3xl" />
+      </div>
+
+      <div className="relative w-full max-w-sm">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to home
-        </Link>
+          <Link
+            href="/"
+            className="mb-8 inline-flex items-center gap-2 text-sm text-surface-500 transition-colors hover:text-surface-700"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
 
-        <div className="rounded-2xl bg-gray-900 p-8">
-          <div className="mb-8 flex items-center justify-center gap-2">
-            <Film className="h-8 w-8 text-red-500" />
-            <h1 className="text-2xl font-bold">
-              Movie<span className="text-red-500">Matcher</span>
-            </h1>
+          <div className="rounded-2xl border border-surface-200/50 bg-surface-0/80 p-8 shadow-xl backdrop-blur-sm">
+            {/* Logo */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.1 }}
+              className="mb-8 text-center"
+            >
+              <h1 className="text-2xl font-semibold tracking-tight text-surface-900">
+                matcher
+              </h1>
+            </motion.div>
+
+            {/* Welcome text */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="mb-8 text-center"
+            >
+              <h2 className="mb-1 text-lg font-medium text-surface-900">Welcome back</h2>
+              <p className="text-sm text-surface-500">Sign in to continue</p>
+            </motion.div>
+
+            <Suspense fallback={<LoginFormFallback />}>
+              <LoginForm />
+            </Suspense>
+
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+              className="mt-6 text-center text-2xs text-surface-400"
+            >
+              By signing in, you agree to our Terms of Service and Privacy Policy.
+            </motion.p>
           </div>
-
-          <h2 className="mb-2 text-center text-xl font-semibold">Welcome back</h2>
-          <p className="mb-8 text-center text-gray-400">Sign in to start matching movies</p>
-
-          <Suspense fallback={<LoginFormFallback />}>
-            <LoginForm />
-          </Suspense>
-
-          <p className="mt-6 text-center text-xs text-gray-500">
-            By signing in, you agree to our Terms of Service and Privacy Policy.
-          </p>
-        </div>
+        </motion.div>
       </div>
     </main>
   );
